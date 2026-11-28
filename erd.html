@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>인사 데이터 ERD</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --card: #f6f8fa;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --card: #151b23;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --card: #151b23;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font-family: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+    line-height: 1.6;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 40px 0 12px; }
+  p.sub { color: var(--muted); margin: 0 0 24px; }
+  .diagram { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; overflow-x: auto; }
+  .diagram svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+  .tbl { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td.num { text-align: right; white-space: nowrap; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
+  .note { color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>인사 데이터 ERD</h1>
+  <p class="sub">data/ 의 여섯 테이블 — 키와 지표 계산(docs/데이터_사전.md «지표 정의»)에 쓰는 열만 표시. 선은 값이 실제로 이어지는 것만 그었다.</p>
+
+  <div class="diagram">
+<pre class="mermaid">
+erDiagram
+    employees ||--|{ attendance : "emp_id"
+    employees ||--|{ payroll : "emp_id"
+    employees ||--o{ reviews : "emp_id"
+    job_openings ||--o{ applicants : "opening_id"
+    employees |o--o| applicants : "hired_emp_id"
+    employees |o--o| job_openings : "replaced_emp_id"
+
+    employees {
+        VARCHAR emp_id PK "사번"
+        DATE hire_date "입사일 (재직자)"
+        DATE leave_date "퇴사일, 재직 중이면 NULL (재직자·퇴사자 수)"
+    }
+    attendance {
+        VARCHAR emp_id PK, FK "사번"
+        DATE work_date PK "근무일 (월 구분)"
+        DOUBLE overtime_hours "초과근로 시간 (1인당 초과근로)"
+    }
+    payroll {
+        VARCHAR pay_month PK "지급 월 YYYY-MM"
+        VARCHAR emp_id PK, FK "사번 (월 인원 = distinct)"
+        VARCHAR pay_item PK "기본·수당·기타급여"
+        BIGINT amount "금액 (인건비)"
+    }
+    reviews {
+        VARCHAR emp_id PK, FK "사번"
+        INTEGER review_year PK "평가 연도"
+    }
+    job_openings {
+        VARCHAR opening_id PK "공고 번호"
+        VARCHAR replaced_emp_id FK "결원 공고의 대체 대상"
+        VARCHAR status "채용완료만 (채용 기간)"
+        DATE open_date "공고일 (채용 기간)"
+        DATE close_date "마감일 (채용 기간)"
+    }
+    applicants {
+        VARCHAR applicant_id PK "지원자 번호"
+        VARCHAR opening_id FK "지원한 공고"
+        VARCHAR hired_emp_id FK "입사했으면 사번"
+    }
+</pre>
+  </div>
+
+  <h2>테이블마다 한 행이 뜻하는 것</h2>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>테이블</th><th>한 행 =</th><th>키</th><th style="text-align:right">행 수</th></tr></thead>
+    <tbody>
+      <tr><td><code>employees</code></td><td>직원 1명 (퇴사자 포함). 재직자 수가 아니다</td><td><code>emp_id</code></td><td class="num">688</td></tr>
+      <tr><td><code>attendance</code></td><td>직원 1명의 근무일 하루 (주말·공휴일 없음, 연차·병가 포함)</td><td><code>emp_id</code> + <code>work_date</code></td><td class="num">207,454</td></tr>
+      <tr><td><code>payroll</code></td><td>직원 1명의 한 달 급여 <strong>항목 1개</strong> — 한 사람·한 달이 3행</td><td><code>pay_month</code> + <code>emp_id</code> + <code>pay_item</code></td><td class="num">30,633</td></tr>
+      <tr><td><code>reviews</code></td><td>직원 1명의 한 해 성과 평가</td><td><code>emp_id</code> + <code>review_year</code></td><td class="num">1,085</td></tr>
+      <tr><td><code>job_openings</code></td><td>채용 공고 1건</td><td><code>opening_id</code></td><td class="num">146</td></tr>
+      <tr><td><code>applicants</code></td><td>공고 1건에 지원한 사람 1명</td><td><code>applicant_id</code></td><td class="num">3,312</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>선을 어떻게 확인했나</h2>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>선</th><th>확인한 것</th></tr></thead>
+    <tbody>
+      <tr><td><code>employees → attendance</code></td><td>attendance 207,454행 모두 employees.emp_id 에 있음(고아 0). 688명 전원이 근태 기록을 가짐</td></tr>
+      <tr><td><code>employees → payroll</code></td><td>payroll 30,633행 모두 employees 에 있음(고아 0). 688명 전원이 급여 기록을 가짐</td></tr>
+      <tr><td><code>employees → reviews</code></td><td>reviews 1,085행 모두 employees 에 있음(고아 0). 평가받은 사람은 617명뿐이라 선택(o{)</td></tr>
+      <tr><td><code>job_openings → applicants</code></td><td>applicants 3,312행 모두 job_openings 에 있음(고아 0). 공고 146건 중 137건만 지원자가 있음</td></tr>
+      <tr><td><code>employees — applicants.hired_emp_id</code></td><td>127개 중 121개가 employees 와 이어짐. <strong>6개(2025-12 말 마감 공고)는 employees 에 없음</strong>. 이어진 121명은 부서·직무가 공고와 모두 같음. 한 사번당 최대 1행</td></tr>
+      <tr><td><code>employees — job_openings.replaced_emp_id</code></td><td>120개 모두 employees 와 이어짐(고아 0). 120명 모두 부서·직무가 공고와 같음. 한 사번당 최대 1건</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note">긋지 않은 것: attendance·payroll·reviews 끼리의 emp_id 겹침(모두 employees 를 거쳐 이어지므로 중복 선), dept·job_family·hire_source/source 의 값 겹침(키가 아니라 범주 값이 같을 뿐).</p>
+</main>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs";
+  const root = document.documentElement.dataset.theme;
+  const dark = root ? root === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  mermaid.initialize({ startOnLoad: true, theme: dark ? "dark" : "default", er: { useMaxWidth: true } });
+</script>
+</body>
+</html>
